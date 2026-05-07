@@ -1,0 +1,65 @@
+name: Lint & Test
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v4
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install flake8 black isort pytest pytest-cov mypy
+
+      - name: Check import sorting with isort
+        run: isort --check-only --diff src app.py wsgi.py
+        continue-on-error: true
+
+      - name: Format check with black
+        run: black --check src app.py wsgi.py
+        continue-on-error: true
+
+      - name: Lint with flake8
+        run: |
+          flake8 src app.py wsgi.py --count --select=E9,F63,F7,F82 --show-source --statistics
+          flake8 src app.py wsgi.py --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
+        continue-on-error: true
+
+      - name: Type check with mypy
+        run: mypy src --ignore-missing-imports
+        continue-on-error: true
+
+  syntax:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v4
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Compile all Python files
+        run: python -m compileall src app.py wsgi.py -q
+
+      - name: Check syntax errors
+        run: python -m py_compile src/**/*.py app.py wsgi.py
